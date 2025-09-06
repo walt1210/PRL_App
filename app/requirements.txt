@@ -1,0 +1,11 @@
+database(SQLite or JSON) CRUD + import/export of to do list
+App features:
+filtering, sorting, search functions
+Task management (prioritization, validation, bulk ops)
+
+GUI:
+Main dashboard
+task editor: add/edit
+import/export
+settings
+about/help
