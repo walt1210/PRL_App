@@ -8,17 +8,6 @@ def initialize_database():
     cursor = conn.cursor()
     conn.row_factory = sqlite3.Row  # Optional, for dict-like access
     
-
-    #code to create tables with attributes
-    #  cursor.execute('''
-    #     CREATE TABLE IF NOT EXISTS tasks (
-    #         id INTEGER PRIMARY KEY AUTOINCREMENT,
-    #         title TEXT NOT NULL,
-    #         description TEXT,
-    #         done INTEGER NOT NULL DEFAULT 0
-    #     )
-    # ''')
-
     # Enable foreign key constraints (important in SQLite)
     cursor.execute('PRAGMA foreign_keys = ON')
 

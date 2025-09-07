@@ -1,29 +1,5 @@
 #For CRUD operations
 
-import sqlite3
-from config import DB_PATH
-from datetime import datetime
-
-# from database import Database
-# from datetime import datetime
-from typing import Optional
-
-
-class Database:
-    def __init__(self, path=DB_PATH):
-        self.conn = sqlite3.connect(path)
-        self.conn.row_factory = sqlite3.Row  # Enable dict-like access for rows
-
-    def get_connection(self):
-        return self.conn
-
-    def close(self):
-        if self.conn:
-            self.conn.close()
-            self.conn = None
-
-
-
 #category: id, name
 #add category
 #get category: all, by id
@@ -38,19 +14,35 @@ class Database:
 # delete task
 
 
+import sqlite3
+from config import DB_PATH
+from datetime import datetime
+from database.init_db import initialize_database
+from typing import Optional
+
+
+class Database:
+    def __init__(self, path=DB_PATH):
+        initialize_database()   #Initialize database if empty yet
+        self.conn = sqlite3.connect(path)
+        self.conn.row_factory = sqlite3.Row  # Enable dict-like access for rows
+        
+
+    def get_connection(self):
+        return self.conn
+
+    def close(self):
+        if self.conn:
+            self.conn.close()
+            self.conn = None
+
+
+
+
+
 class CategoryModel:
     def __init__(self, db: Database):
         self.conn = db.get_connection()
-        # self.create_table()
-
-    # def create_table(self):
-    #     self.conn.execute("""
-    #         CREATE TABLE IF NOT EXISTS categories (
-    #             id INTEGER PRIMARY KEY AUTOINCREMENT,
-    #             name TEXT NOT NULL UNIQUE
-    #         )
-    #     """)
-    #     self.conn.commit()
 
     def add_category(self, name: str):
         self.conn.execute("INSERT INTO categories (name) VALUES (?)", (name,))
@@ -76,24 +68,6 @@ class CategoryModel:
 class TaskModel:
     def __init__(self, db: Database):
         self.conn = db.get_connection()
-        # self.create_table()
-
-    # def create_table(self):
-    #     self.conn.execute("""
-    #         CREATE TABLE IF NOT EXISTS tasks (
-    #             id INTEGER PRIMARY KEY AUTOINCREMENT,
-    #             category_id INTEGER,
-    #             title TEXT NOT NULL,
-    #             description TEXT,
-    #             due_date TEXT,
-    #             priority INTEGER DEFAULT 3,
-    #             reminder_at TEXT,
-    #             done INTEGER DEFAULT 0,
-    #             deleted INTEGER DEFAULT 0,
-    #             FOREIGN KEY (category_id) REFERENCES categories(id)
-    #         )
-    #     """)
-    #     self.conn.commit()
 
     def add_task(self, category_id: int, title: str, description: Optional[str] = None,
                  due_date: Optional[datetime] = None, priority: int = 3,
@@ -157,76 +131,3 @@ class TaskModel:
         else:
             self.conn.execute("UPDATE tasks SET deleted = 1 WHERE id = ?", (task_id,))
         self.conn.commit()
-
-
-
-
-
-
-
-
-
-
-# # models/category_model.py
-
-# from dataclasses import dataclass
-# import sqlite3
-# from datetime import datetime
-# from typing import Optional
-
-# @dataclass
-# class Category:
-#     id: int
-#     name: str
-
-#     #Turns a row of task from db into dataclass
-#     @classmethod
-#     def from_row(cls, row: sqlite3.Row) -> "Category":
-#         """
-#         Factory to build a Category instance from a sqlite3.Row
-#         (requires connection with row_factory=sqlite3.Row).
-#         """
-#         return cls(
-#             id=row["id"],
-#             name=row["name"]
-#         )
-
-
-# # models/task_model.py
-
-# from dataclasses import dataclass
-
-# import sqlite3
-
-# @dataclass
-# class Task:
-#     id: int
-#     category_id: Optional[int]
-#     title: str
-#     description: Optional[str]
-#     due_date: Optional[datetime]
-#     priority: int
-#     reminder_at: Optional[datetime]
-#     done: bool
-#     deleted: bool
-
-
-#     #Turns a row of task from db into dataclass
-#     @classmethod
-#     def from_row(cls, row: sqlite3.Row) -> "Task":
-#         """
-#         Factory to build a Task instance from a sqlite3.Row
-#         (requires connection with row_factory=sqlite3.Row and
-#          detect_types=sqlite3.PARSE_DECLTYPES).
-#         """
-#         return cls(
-#             id=row["id"],
-#             category_id=row["category_id"],
-#             title=row["title"],
-#             description=row["description"],
-#             due_date=row["due_date"],
-#             priority=row["priority"],
-#             reminder_at=row["reminder_at"],
-#             done=bool(row["done"]),
-#             deleted=bool(row["deleted"])
-#         )
