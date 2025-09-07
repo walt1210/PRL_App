@@ -4,15 +4,25 @@ import sqlite3
 from config import DB_PATH
 from datetime import datetime
 
-
-# class Database:
-#     def __init__(self, path=DB_PATH):
-#         self.conn = sqlite3.connect(path)
-#         self.conn.row_factory = sqlite3.Row
+# from database import Database
+# from datetime import datetime
+from typing import Optional
 
 
-# def get_connection():
-#     return sqlite3.connect(DB_PATH)
+class Database:
+    def __init__(self, path=DB_PATH):
+        self.conn = sqlite3.connect(path)
+        self.conn.row_factory = sqlite3.Row  # Enable dict-like access for rows
+
+    def get_connection(self):
+        return self.conn
+
+    def close(self):
+        if self.conn:
+            self.conn.close()
+            self.conn = None
+
+
 
 #category: id, name
 #add category
@@ -28,6 +38,125 @@ from datetime import datetime
 # delete task
 
 
+class CategoryModel:
+    def __init__(self, db: Database):
+        self.conn = db.get_connection()
+        # self.create_table()
+
+    # def create_table(self):
+    #     self.conn.execute("""
+    #         CREATE TABLE IF NOT EXISTS categories (
+    #             id INTEGER PRIMARY KEY AUTOINCREMENT,
+    #             name TEXT NOT NULL UNIQUE
+    #         )
+    #     """)
+    #     self.conn.commit()
+
+    def add_category(self, name: str):
+        self.conn.execute("INSERT INTO categories (name) VALUES (?)", (name,))
+        self.conn.commit()
+
+    def get_all_categories(self):
+        cursor = self.conn.execute("SELECT * FROM categories")
+        return cursor.fetchall()
+
+    def get_category_by_id(self, category_id: int):
+        cursor = self.conn.execute("SELECT * FROM categories WHERE id = ?", (category_id,))
+        return cursor.fetchone()
+    
+    def delete_category(self, category_id: int):
+        if category_id == 1:
+            raise ValueError(f"Category with id={category_id} cannot be deleted.")
+
+        # Safe to delete
+        self.conn.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+        self.conn.commit()
+
+
+class TaskModel:
+    def __init__(self, db: Database):
+        self.conn = db.get_connection()
+        # self.create_table()
+
+    # def create_table(self):
+    #     self.conn.execute("""
+    #         CREATE TABLE IF NOT EXISTS tasks (
+    #             id INTEGER PRIMARY KEY AUTOINCREMENT,
+    #             category_id INTEGER,
+    #             title TEXT NOT NULL,
+    #             description TEXT,
+    #             due_date TEXT,
+    #             priority INTEGER DEFAULT 3,
+    #             reminder_at TEXT,
+    #             done INTEGER DEFAULT 0,
+    #             deleted INTEGER DEFAULT 0,
+    #             FOREIGN KEY (category_id) REFERENCES categories(id)
+    #         )
+    #     """)
+    #     self.conn.commit()
+
+    def add_task(self, category_id: int, title: str, description: Optional[str] = None,
+                 due_date: Optional[datetime] = None, priority: int = 3,
+                 reminder_at: Optional[datetime] = None):
+        self.conn.execute("""
+            INSERT INTO tasks
+            (category_id, title, description, due_date, priority, reminder_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            category_id,
+            title,
+            description,
+            due_date.isoformat() if due_date else None,
+            priority,
+            reminder_at.isoformat() if reminder_at else None
+        ))
+        self.conn.commit()
+
+    def get_all_tasks(self, include_deleted: bool = False):
+        query = "SELECT * FROM tasks"
+        if not include_deleted:
+            query += " WHERE deleted = 0"
+        cursor = self.conn.execute(query)
+        return cursor.fetchall()
+
+    def get_task_by_id(self, task_id: int):
+        cursor = self.conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
+        return cursor.fetchone()
+
+    def get_tasks_by_category(self, category_id: int):
+        cursor = self.conn.execute(
+            "SELECT * FROM tasks WHERE category_id = ? AND deleted = 0",
+            (category_id,)
+        )
+        return cursor.fetchall()
+
+    def get_tasks_by_due_date(self, due_date: datetime):
+        date_str = due_date.strftime("%Y-%m-%d")
+        cursor = self.conn.execute("""
+            SELECT * FROM tasks 
+            WHERE date(due_date) = ? AND deleted = 0
+        """, (date_str,))
+        return cursor.fetchall()
+
+    def update_task(self, task_id: int, **updates):
+        fields = []
+        values = []
+        for key, value in updates.items():
+            fields.append(f"{key} = ?")
+            if isinstance(value, datetime):
+                value = value.isoformat()
+            values.append(value)
+        values.append(task_id)
+        query = f"UPDATE tasks SET {', '.join(fields)} WHERE id = ?"
+        self.conn.execute(query, tuple(values))
+        self.conn.commit()
+
+    def delete_task(self, task_id: int, hard_delete: bool = False):
+        if hard_delete:
+            self.conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+        else:
+            self.conn.execute("UPDATE tasks SET deleted = 1 WHERE id = ?", (task_id,))
+        self.conn.commit()
 
 
 
@@ -36,232 +165,68 @@ from datetime import datetime
 
 
 
+
+
+# # models/category_model.py
+
+# from dataclasses import dataclass
 # import sqlite3
 # from datetime import datetime
+# from typing import Optional
 
-# class Database:
-#     def __init__(self, db_path='todo.db'):
-#         self.conn = sqlite3.connect(db_path)
-#         self.conn.row_factory = sqlite3.Row  # Access columns by name
-#         self.cursor = self.conn.cursor()
-
-#     def commit(self):
-#         self.conn.commit()
-
-#     def close(self):
-#         self.conn.close()
-
+# @dataclass
 # class Category:
-#     def __init__(self, id=None, name=None):
-#         self.id = id
-#         self.name = name
+#     id: int
+#     name: str
 
-#     @staticmethod
-#     def create_table(db: Database):
-#         db.cursor.execute("""
-#         CREATE TABLE IF NOT EXISTS categories (
-#             id INTEGER PRIMARY KEY AUTOINCREMENT,
-#             name TEXT NOT NULL UNIQUE
+#     #Turns a row of task from db into dataclass
+#     @classmethod
+#     def from_row(cls, row: sqlite3.Row) -> "Category":
+#         """
+#         Factory to build a Category instance from a sqlite3.Row
+#         (requires connection with row_factory=sqlite3.Row).
+#         """
+#         return cls(
+#             id=row["id"],
+#             name=row["name"]
 #         )
-#         """)
-#         db.commit()
-
-#     def save(self, db: Database):
-#         if self.id:
-#             db.cursor.execute(
-#                 "UPDATE categories SET name = ? WHERE id = ?",
-#                 (self.name, self.id)
-#             )
-#         else:
-#             db.cursor.execute(
-#                 "INSERT INTO categories (name) VALUES (?)",
-#                 (self.name,)
-#             )
-#             self.id = db.cursor.lastrowid
-#         db.commit()
-
-#     @staticmethod
-#     def get_all(db: Database):
-#         db.cursor.execute("SELECT * FROM categories")
-#         rows = db.cursor.fetchall()
-#         return [Category(id=row['id'], name=row['name']) for row in rows]
-
-#     @staticmethod
-#     def get_by_id(db: Database, category_id):
-#         db.cursor.execute("SELECT * FROM categories WHERE id = ?", (category_id,))
-#         row = db.cursor.fetchone()
-#         if row:
-#             return Category(id=row['id'], name=row['name'])
-#         return None
 
 
+# # models/task_model.py
+
+# from dataclasses import dataclass
+
+# import sqlite3
+
+# @dataclass
 # class Task:
-#     def __init__(
-#         self, id=None, category_id=None, title=None, description=None,
-#         due_date=None, priority=3, reminder_at=None, done=False, deleted=False
-#     ):
-#         self.id = id
-#         self.category_id = category_id
-#         self.title = title
-#         self.description = description
-#         self.due_date = due_date  # datetime object or None
-#         self.priority = priority
-#         self.reminder_at = reminder_at  # datetime object or None
-#         self.done = done
-#         self.deleted = deleted
+#     id: int
+#     category_id: Optional[int]
+#     title: str
+#     description: Optional[str]
+#     due_date: Optional[datetime]
+#     priority: int
+#     reminder_at: Optional[datetime]
+#     done: bool
+#     deleted: bool
 
-#     @staticmethod
-#     def create_table(db: Database):
-#         db.cursor.execute("""
-#         CREATE TABLE IF NOT EXISTS tasks (
-#             id INTEGER PRIMARY KEY AUTOINCREMENT,
-#             category_id INTEGER,
-#             title TEXT NOT NULL,
-#             description TEXT,
-#             due_date TEXT,
-#             priority INTEGER DEFAULT 3,
-#             reminder_at TEXT,
-#             done INTEGER DEFAULT 0,
-#             deleted INTEGER DEFAULT 0,
-#             FOREIGN KEY(category_id) REFERENCES categories(id)
+
+#     #Turns a row of task from db into dataclass
+#     @classmethod
+#     def from_row(cls, row: sqlite3.Row) -> "Task":
+#         """
+#         Factory to build a Task instance from a sqlite3.Row
+#         (requires connection with row_factory=sqlite3.Row and
+#          detect_types=sqlite3.PARSE_DECLTYPES).
+#         """
+#         return cls(
+#             id=row["id"],
+#             category_id=row["category_id"],
+#             title=row["title"],
+#             description=row["description"],
+#             due_date=row["due_date"],
+#             priority=row["priority"],
+#             reminder_at=row["reminder_at"],
+#             done=bool(row["done"]),
+#             deleted=bool(row["deleted"])
 #         )
-#         """)
-#         db.commit()
-
-#     def save(self, db: Database):
-#         due_date_str = self.due_date.isoformat() if self.due_date else None
-#         reminder_str = self.reminder_at.isoformat() if self.reminder_at else None
-#         done_int = 1 if self.done else 0
-#         deleted_int = 1 if self.deleted else 0
-
-#         if self.id:
-#             db.cursor.execute("""
-#                 UPDATE tasks SET
-#                     category_id = ?, title = ?, description = ?, due_date = ?,
-#                     priority = ?, reminder_at = ?, done = ?, deleted = ?
-#                 WHERE id = ?
-#             """, (
-#                 self.category_id, self.title, self.description, due_date_str,
-#                 self.priority, reminder_str, done_int, deleted_int, self.id
-#             ))
-#         else:
-#             db.cursor.execute("""
-#                 INSERT INTO tasks (
-#                     category_id, title, description, due_date,
-#                     priority, reminder_at, done, deleted
-#                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-#             """, (
-#                 self.category_id, self.title, self.description, due_date_str,
-#                 self.priority, reminder_str, done_int, deleted_int
-#             ))
-#             self.id = db.cursor.lastrowid
-
-#         db.commit()
-
-#     @staticmethod
-#     def get_by_id(db: Database, task_id):
-#         db.cursor.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
-#         row = db.cursor.fetchone()
-#         if row:
-#             return Task._row_to_task(row)
-#         return None
-
-#     @staticmethod
-#     def get_all(db: Database, include_deleted=False):
-#         if include_deleted:
-#             db.cursor.execute("SELECT * FROM tasks")
-#         else:
-#             db.cursor.execute("SELECT * FROM tasks WHERE deleted=0")
-#         rows = db.cursor.fetchall()
-#         return [Task._row_to_task(row) for row in rows]
-
-#     @staticmethod
-#     def _row_to_task(row):
-#         return Task(
-#             id=row['id'],
-#             category_id=row['category_id'],
-#             title=row['title'],
-#             description=row['description'],
-#             due_date=datetime.fromisoformat(row['due_date']) if row['due_date'] else None,
-#             priority=row['priority'],
-#             reminder_at=datetime.fromisoformat(row['reminder_at']) if row['reminder_at'] else None,
-#             done=bool(row['done']),
-#             deleted=bool(row['deleted'])
-#         )
-
-#     def mark_done(self, db: Database):
-#         self.done = True
-#         self.save(db)
-
-#     def delete(self, db: Database):
-#         self.deleted = True
-#         self.save(db)
-
-
-
-
-
-
-# models/category_model.py
-
-from dataclasses import dataclass
-import sqlite3
-from datetime import datetime
-from typing import Optional
-
-@dataclass
-class Category:
-    id: int
-    name: str
-
-    #Turns a row of task from db into dataclass
-    @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "Category":
-        """
-        Factory to build a Category instance from a sqlite3.Row
-        (requires connection with row_factory=sqlite3.Row).
-        """
-        return cls(
-            id=row["id"],
-            name=row["name"]
-        )
-
-
-# models/task_model.py
-
-from dataclasses import dataclass
-
-import sqlite3
-
-@dataclass
-class Task:
-    id: int
-    category_id: Optional[int]
-    title: str
-    description: Optional[str]
-    due_date: Optional[datetime]
-    priority: int
-    reminder_at: Optional[datetime]
-    done: bool
-    deleted: bool
-
-
-    #Turns a row of task from db into dataclass
-    @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "Task":
-        """
-        Factory to build a Task instance from a sqlite3.Row
-        (requires connection with row_factory=sqlite3.Row and
-         detect_types=sqlite3.PARSE_DECLTYPES).
-        """
-        return cls(
-            id=row["id"],
-            category_id=row["category_id"],
-            title=row["title"],
-            description=row["description"],
-            due_date=row["due_date"],
-            priority=row["priority"],
-            reminder_at=row["reminder_at"],
-            done=bool(row["done"]),
-            deleted=bool(row["deleted"])
-        )

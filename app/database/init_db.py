@@ -6,6 +6,8 @@ from config import DB_PATH
 def initialize_database():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
+    conn.row_factory = sqlite3.Row  # Optional, for dict-like access
+    
 
     #code to create tables with attributes
     #  cursor.execute('''
@@ -40,9 +42,18 @@ def initialize_database():
             reminder_at DATETIME,
             done INTEGER NOT NULL DEFAULT 0,
             deleted INTEGER NOT NULL DEFAULT 0,
-            FOREIGN KEY (category_id) REFERENCES categories(id)
+            FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+
         )
     ''')
 
+    conn.execute(
+            "INSERT OR IGNORE INTO categories (id, name) VALUES (?, ?)",
+            (1, "Default")
+    )
+
     conn.commit()
     conn.close()
+
+# if __name__ == "__main__":
+#     initialize_database()
