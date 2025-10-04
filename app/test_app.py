@@ -5,9 +5,6 @@
 from models.task_model import CategoryModel, TaskModel, Database
 from datetime import datetime
 
-# #Initialize Database
-# initialize_database()
-
 # Initialize models
 db = Database()
 category_model = CategoryModel(db)

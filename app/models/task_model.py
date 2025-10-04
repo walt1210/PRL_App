@@ -5,7 +5,7 @@
 #get category: all, by id
 #update task
 
-# task: id, category_id, title, description(optional), 
+# task: id, category_id = 1 as default, title, description(optional), 
 #     due_date(datetime), priority(1 highest-5lowest), reminder_at (datetime), 
 #      done(bool), deleted(bool)
 #add_task
@@ -28,7 +28,7 @@ class Database:
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row  # Enable dict-like access for rows
         self.conn.execute("PRAGMA foreign_keys = ON")  # Enable FK constraints
-        print("Foreign keys enabled:", self.conn.execute("PRAGMA foreign_keys;").fetchone()[0])
+        # print("Foreign keys enabled:", self.conn.execute("PRAGMA foreign_keys;").fetchone()[0])
 
 
     def get_connection(self):
@@ -41,16 +41,9 @@ class Database:
 
 
 
-
-
 class CategoryModel:
     def __init__(self, db: Database):
         self.conn = db.get_connection()
-
-    # def add_category(self, name: str):
-    #     self.conn.execute("INSERT INTO categories (name) VALUES (?)", (name,))
-    #     self.conn.commit()
-
 
     def add_category(self, name: str):
         if not name or not name.strip():
@@ -70,21 +63,12 @@ class CategoryModel:
             raise RuntimeError(f"Failed to add category: {e}")
 
 
-    # def get_all_categories(self):
-    #     cursor = self.conn.execute("SELECT * FROM categories")
-    #     return cursor.fetchall()
-
     def get_all_categories(self):
         try:
             cursor = self.conn.execute("SELECT * FROM categories ORDER BY id")
             return cursor.fetchall()
         except sqlite3.Error as e:
             raise RuntimeError(f"Failed to retrieve categories: {e}")
-
-
-    # def get_category_by_id(self, category_id: int):
-    #     cursor = self.conn.execute("SELECT * FROM categories WHERE id = ?", (category_id,))
-    #     return cursor.fetchone()
 
     def get_category_by_id(self, category_id: int):
         try:
@@ -93,13 +77,6 @@ class CategoryModel:
         except sqlite3.Error as e:
             raise RuntimeError(f"Failed to retrieve category: {e}")
 
-    # def delete_category(self, category_id: int):
-    #     if category_id == 1:
-    #         raise ValueError(f"Category with id={category_id} cannot be deleted.")
-
-    #     # Safe to delete
-    #     self.conn.execute("DELETE FROM categories WHERE id = ?", (category_id,))
-    #     self.conn.commit()
 
     def delete_category(self, category_id: int):
         if category_id == 1:
@@ -116,7 +93,6 @@ class TaskModel:
         self.conn = db.get_connection()
 
     #To validate data
-    
     def validate_task_data(self, category_id: int, title: str, priority: int):
         # Validate category existence
         cur = self.conn.execute("SELECT id FROM categories WHERE id = ?", (category_id,))
@@ -131,23 +107,6 @@ class TaskModel:
         if not (1 <= priority <= 5):
             raise ValueError("Priority must be between 1 (highest) and 5 (lowest).")
 
-
-    # def add_task(self, category_id: int, title: str, description: Optional[str] = None,
-    #              due_date: Optional[datetime] = None, priority: int = 3,
-    #              reminder_at: Optional[datetime] = None):
-    #     self.conn.execute("""
-    #         INSERT INTO tasks
-    #         (category_id, title, description, due_date, priority, reminder_at)
-    #         VALUES (?, ?, ?, ?, ?, ?)
-    #     """, (
-    #         category_id,
-    #         title,
-    #         description,
-    #         due_date.isoformat() if due_date else None,
-    #         priority,
-    #         reminder_at.isoformat() if reminder_at else None
-    #     ))
-    #     self.conn.commit()
 
     def add_task(self, category_id: int = 1, title: str = "", description: Optional[str] = None,
                 due_date: Optional[datetime] = None, priority: int = 3,
@@ -171,13 +130,6 @@ class TaskModel:
         except Exception as e:
             raise RuntimeError(f"Failed to add task: {e}")
 
-    # def get_all_tasks(self, include_deleted: bool = False):
-    #     query = "SELECT * FROM tasks"
-    #     if not include_deleted:
-    #         query += " WHERE deleted = 0"
-    #     cursor = self.conn.execute(query)
-    #     return cursor.fetchall()
-
     def get_all_tasks(self, include_deleted: bool = False):
         try:
             query = "SELECT * FROM tasks"
@@ -188,12 +140,6 @@ class TaskModel:
         except Exception as e:
             raise RuntimeError(f"Failed to retrieve tasks: {e}")
 
-
-    # def get_task_by_id(self, task_id: int):
-    #     cursor = self.conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
-    #     return cursor.fetchone()
-
-
     def get_task_by_id(self, task_id: int):
         try:
             cursor = self.conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
@@ -201,13 +147,6 @@ class TaskModel:
         except Exception as e:
             raise RuntimeError(f"Failed to retrieve task by ID: {e}")
 
-
-    # def get_tasks_by_category(self, category_id: int):
-    #     cursor = self.conn.execute(
-    #         "SELECT * FROM tasks WHERE category_id = ? AND deleted = 0",
-    #         (category_id,)
-    #     )
-    #     return cursor.fetchall()
     
     def get_tasks_by_category(self, category_id: int):
         try:
@@ -220,14 +159,6 @@ class TaskModel:
             raise RuntimeError(f"Failed to retrieve tasks by category: {e}")
 
 
-    # def get_tasks_by_due_date(self, due_date: datetime):
-    #     date_str = due_date.strftime("%Y-%m-%d")
-    #     cursor = self.conn.execute("""
-    #         SELECT * FROM tasks 
-    #         WHERE date(due_date) = ? AND deleted = 0
-    #     """, (date_str,))
-    #     return cursor.fetchall()
-
     def get_tasks_by_due_date(self, due_date: datetime):
         try:
             date_str = due_date.strftime("%Y-%m-%d")
@@ -238,19 +169,6 @@ class TaskModel:
             return cursor.fetchall()
         except Exception as e:
             raise RuntimeError(f"Failed to retrieve tasks by due date: {e}")
-
-    # def update_task(self, task_id: int, **updates):
-    #     fields = []
-    #     values = []
-    #     for key, value in updates.items():
-    #         fields.append(f"{key} = ?")
-    #         if isinstance(value, datetime):
-    #             value = value.isoformat()
-    #         values.append(value)
-    #     values.append(task_id)
-    #     query = f"UPDATE tasks SET {', '.join(fields)} WHERE id = ?"
-    #     self.conn.execute(query, tuple(values))
-    #     self.conn.commit()
 
 
     def update_task(self, task_id: int, **updates):
@@ -276,14 +194,7 @@ class TaskModel:
             self.conn.commit()
         except Exception as e:
             raise RuntimeError(f"Failed to update task: {e}")
-
-
-    # def delete_task(self, task_id: int, hard_delete: bool = False):
-    #     if hard_delete:
-    #         self.conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-    #     else:
-    #         self.conn.execute("UPDATE tasks SET deleted = 1 WHERE id = ?", (task_id,))
-    #     self.conn.commit()
+        
 
     def delete_task(self, task_id: int, hard_delete: bool = False):
         try:
@@ -295,8 +206,6 @@ class TaskModel:
         except Exception as e:
             raise RuntimeError(f"Failed to delete task: {e}")
         
-
-
 
 #Import and export tasks
 

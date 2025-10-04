@@ -45,7 +45,7 @@ def initialize_database():
 
 
     conn.commit()
-    # conn.close()
+    conn.close()
 
 # if __name__ == "__main__":
 #     initialize_database()
