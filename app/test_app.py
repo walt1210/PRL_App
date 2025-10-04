@@ -24,7 +24,7 @@ task_model = TaskModel(db)
 
 # # Add a task
 # task_model.add_task(
-#     category_id=2,
+#     category_id=3,
 #     title="Finish project",
 #     description="Complete the to-do app by Sunday",
 #     due_date=datetime(2025, 9, 9, 18, 0),

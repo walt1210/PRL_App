@@ -232,7 +232,7 @@ class TaskModel:
                 for row in reader:
                     try:
                         # Clean & convert values
-                        category_id = int(row["category_id"])
+                        category_id = 1
                         title = row["title"]
                         description = row.get("description") or None
                         due_date = datetime.fromisoformat(row["due_date"]) if row.get("due_date") else None
