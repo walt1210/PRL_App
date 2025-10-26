@@ -1,0 +1,103 @@
+# app/models/db.py
+import sqlite3
+import os
+from datetime import datetime
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+DB_FILE = os.path.join(DATA_DIR, "todo.db")
+
+def _ensure_data_dir():
+    if not os.path.exists(DATA_DIR):
+        os.makedirs(DATA_DIR, exist_ok=True)
+
+def get_conn():
+    _ensure_data_dir()
+    return sqlite3.connect(DB_FILE)
+
+def init_db():
+    _ensure_data_dir()
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        context TEXT,
+        time TEXT NOT NULL,
+        priority INTEGER NOT NULL DEFAULT 3,
+        weekday TEXT NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+    );
+    """)
+    conn.commit()
+    conn.close()
+
+def add_task(title, context, time, priority, weekday):
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("""
+        INSERT INTO tasks (title, context, time, priority, weekday, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (title, context, time, priority, weekday, datetime.utcnow().isoformat()))
+    conn.commit()
+    task_id = cur.lastrowid
+    conn.close()
+    return task_id
+
+def update_task(task_id, title=None, context=None, time=None, priority=None, weekday=None):
+    if not any([title, context, time, priority, weekday]):
+        return
+    conn = get_conn()
+    cur = conn.cursor()
+    parts = []
+    vals = []
+    if title is not None:
+        parts.append("title = ?"); vals.append(title)
+    if context is not None:
+        parts.append("context = ?"); vals.append(context)
+    if time is not None:
+        parts.append("time = ?"); vals.append(time)
+    if priority is not None:
+        parts.append("priority = ?"); vals.append(priority)
+    if weekday is not None:
+        parts.append("weekday = ?"); vals.append(weekday)
+    vals.append(task_id)
+    cur.execute(f"UPDATE tasks SET {', '.join(parts)} WHERE id = ?", vals)
+    conn.commit()
+    conn.close()
+
+def soft_delete_task(task_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("UPDATE tasks SET deleted = 1 WHERE id = ?", (task_id,))
+    conn.commit()
+    conn.close()
+
+def get_tasks_by_weekday(weekday):
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT id, title, context, time, priority, weekday, created_at
+        FROM tasks
+        WHERE weekday = ? AND deleted = 0
+        ORDER BY priority ASC, title COLLATE NOCASE ASC
+    """, (weekday,))
+    rows = cur.fetchall()
+    conn.close()
+    tasks = []
+    for r in rows:
+        tasks.append({
+            "id": r[0],
+            "title": r[1],
+            "context": r[2],
+            "time": r[3],
+            "priority": r[4],
+            "weekday": r[5],
+            "created_at": r[6]
+        })
+    return tasks
+
+def weekdays():
+    return ["SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"]
