@@ -42,9 +42,9 @@ def add_task(title, context, time, priority, weekday):
         VALUES (?, ?, ?, ?, ?, ?)
     """, (title, context, time, priority, weekday, datetime.utcnow().isoformat()))
     conn.commit()
-    task_id = cur.lastrowid
+    tid = cur.lastrowid
     conn.close()
-    return task_id
+    return tid
 
 def update_task(task_id, title=None, context=None, time=None, priority=None, weekday=None):
     if not any([title, context, time, priority, weekday]):
@@ -92,7 +92,7 @@ def get_tasks_by_weekday(weekday):
             "id": r[0],
             "title": r[1],
             "context": r[2],
-            "time": r[3],
+            "time": r[3],        # stored as HH:MM
             "priority": r[4],
             "weekday": r[5],
             "created_at": r[6]
