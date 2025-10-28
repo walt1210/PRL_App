@@ -16,5 +16,14 @@ def edit_task(task_id, title=None, context=None, time=None, priority=None, weekd
 def delete_task(task_id):
     return db.soft_delete_task(task_id)
 
+def permanently_delete_task(task_id):
+    return db.permanently_delete_task(task_id)
+
+def restore_task(task_id):
+    return db.restore_task(task_id)
+
+def list_deleted_tasks():
+    return db.get_deleted_tasks()
+
 def weekdays():
     return db.weekdays()

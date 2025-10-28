@@ -75,6 +75,20 @@ def soft_delete_task(task_id):
     conn.commit()
     conn.close()
 
+def permanently_delete_task(task_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    conn.commit()
+    conn.close()
+
+def restore_task(task_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("UPDATE tasks SET deleted = 0 WHERE id = ?", (task_id,))
+    conn.commit()
+    conn.close()
+
 def get_tasks_by_weekday(weekday):
     conn = get_conn()
     cur = conn.cursor()
@@ -92,7 +106,31 @@ def get_tasks_by_weekday(weekday):
             "id": r[0],
             "title": r[1],
             "context": r[2],
-            "time": r[3],        # stored as HH:MM
+            "time": r[3],
+            "priority": r[4],
+            "weekday": r[5],
+            "created_at": r[6]
+        })
+    return tasks
+
+def get_deleted_tasks():
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT id, title, context, time, priority, weekday, created_at
+        FROM tasks
+        WHERE deleted = 1
+        ORDER BY created_at DESC
+    """)
+    rows = cur.fetchall()
+    conn.close()
+    tasks = []
+    for r in rows:
+        tasks.append({
+            "id": r[0],
+            "title": r[1],
+            "context": r[2],
+            "time": r[3],
             "priority": r[4],
             "weekday": r[5],
             "created_at": r[6]
